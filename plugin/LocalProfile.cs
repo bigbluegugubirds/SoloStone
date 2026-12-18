@@ -3069,7 +3069,7 @@ public sealed partial class LocalProfile : IDisposable
         ChosenBuckets = run.ChosenBuckets?.ToArray(),
         BossesDefeated = run.BossesDefeated, NextBoss = run.NextBoss, LostTo = run.LostTo, PendingRewards = run.PendingRewards?.ToList(),
         Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind, MaxSelections = run.Offer.MaxSelections,
-            SelectedOptions = run.Offer.SelectedOptions?.ToList(),
+            DraftRound = run.Offer.DraftRound,
             Options = run.Offer.Options?.Select(o => o == null ? null
                 : new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards?.ToList() }).ToList() },
         RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun
