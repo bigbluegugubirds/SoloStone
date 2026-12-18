@@ -241,18 +241,6 @@ public sealed partial class LocalProfile
         MarkDebugRun(engine, state);
     });
 
-    internal RunState ToggleRunRewardSelection(RunEngine engine, int index) => ChangeRun(engine, state =>
-    {
-        engine.ToggleOptionSelection(state, index);
-        MarkDebugRun(engine, state);
-    });
-
-    internal RunState ConfirmRunRewardSelection(RunEngine engine) => ChangeRun(engine, state =>
-    {
-        engine.ConfirmOptionSelection(state);
-        MarkDebugRun(engine, state);
-    });
-
     // A resumed run can be using a different admission check than the one it started with.
     private static void MarkDebugRun(RunEngine engine, RunState state, bool debugFight = false)
     {
@@ -417,7 +405,7 @@ public sealed partial class LocalProfile
         PendingRewards = run.PendingRewards.Select(kind => (RunRewardKind)Enum.Parse(typeof(RunRewardKind), kind)).ToList(),
         Offer = run.Offer == null ? null : new RunOffer {
             Kind = (RunRewardKind)Enum.Parse(typeof(RunRewardKind), run.Offer.Kind),
-            MaxSelections = run.Offer.MaxSelections, SelectedOptions = run.Offer.SelectedOptions?.ToList() ?? new List<int>(), DraftRound = run.Offer.DraftRound,
+            MaxSelections = run.Offer.MaxSelections, DraftRound = run.Offer.DraftRound,
             Options = run.Offer.Options.Select(o => new RunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
         RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun,
     };
@@ -429,7 +417,7 @@ public sealed partial class LocalProfile
         BossesFought = state.BossesFought.ToList(), Defeated = state.Defeated.ToList(), BossesDefeated = state.BossesDefeated, NextBoss = state.NextBoss, LostTo = state.LostTo,
         PendingRewards = state.PendingRewards.Select(kind => kind.ToString()).ToList(),
         Offer = state.Offer == null ? null : new LocalRunOffer { Kind = state.Offer.Kind.ToString(),
-            MaxSelections = state.Offer.MaxSelections, SelectedOptions = state.Offer.SelectedOptions.ToList(), DraftRound = state.Offer.DraftRound,
+            MaxSelections = state.Offer.MaxSelections, DraftRound = state.Offer.DraftRound,
             Options = state.Offer.Options.Select(o => new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
         RunEndSeen = state.RunEndSeen, DebugRun = state.DebugRun,
     };
