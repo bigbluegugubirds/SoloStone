@@ -259,6 +259,47 @@ public sealed class RunEngine
         if (kind == RunRewardKind.Loot)
         {
             var buckets = Definition.Buckets.Where(b => b.Class == state.Class && Admission.Buckets.Contains(b.Id)).ToList();
+            if (Definition.MultiPickLoot)
+            {
+                offer.MaxSelections = 3;
+                var alreadyOffered = new HashSet<string>(StringComparer.Ordinal);
+                foreach (RunBucket bucket in TakeBuckets(buckets, state, random))
+                {
+                    Random cards = Draw(state, BundleDraw);
+                    IReadOnlyList<string> bundlePool = Admission.Pool(bucket);
+                    var picked = new List<string>();
+                    if (bucket.GuaranteedCard != null && !state.Deck.Contains(bucket.GuaranteedCard)
+                        && alreadyOffered.Add(bucket.GuaranteedCard))
+                    {
+                        picked.Add(bucket.GuaranteedCard);
+                        bundlePool = bundlePool.Where(id => id != bucket.GuaranteedCard).ToList();
+                    }
+                    var fresh = bundlePool.Where(id => !alreadyOffered.Contains(id)
+                        && (!bucket.ClassPool || !state.Deck.Contains(id))).ToList();
+                    if (fresh.Count >= RunAdmission.OfferSize - picked.Count)
+                    {
+                        foreach (string id in Take(fresh, RunAdmission.OfferSize - picked.Count, cards))
+                        {
+                            picked.Add(id);
+                            alreadyOffered.Add(id);
+                        }
+                    }
+                    else
+                    {
+                        foreach (string id in fresh)
+                        {
+                            picked.Add(id);
+                            alreadyOffered.Add(id);
+                        }
+                        // A small or overlapping pool may not fill all nine slots without replacement.
+                        while (picked.Count < RunAdmission.OfferSize)
+                            picked.Add(bundlePool[cards.Next(bundlePool.Count)]);
+                    }
+                    foreach (string id in picked)
+                        offer.Options.Add(new RunOption { BucketId = bucket.Id, Title = bucket.Title, Cards = { id } });
+                }
+                return offer;
+            }
             foreach (RunBucket bucket in TakeBuckets(buckets, state, random))
             {
                 Random cards = Draw(state, BundleDraw);
