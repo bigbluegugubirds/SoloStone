@@ -591,6 +591,13 @@ internal static class Program
         engine.Choose(resumed, 1);
         Check(resumed.Offer.DraftRound == 2 && resumed.Deck.Last() == candidates[4],
             "second native pick advances to the final draft round");
+        var currentRound = RunSaveData.Project(definition, resumed, null, engine.PlayerHealth(resumed),
+            id => EngineCards.FromId(id).AssetId, cls => (int)Enum.Parse(typeof(CardClass), cls),
+            id => EngineCards.FromId(id)[GameTag.HEALTH]);
+        Check(currentRound[RunSaveData.LootOptionA].SequenceEqual(new long[] { 0, EngineCards.FromId(candidates[3]).AssetId })
+            && currentRound[RunSaveData.LootOptionB].SequenceEqual(new long[] { 0, EngineCards.FromId(candidates[4]).AssetId })
+            && currentRound[RunSaveData.LootOptionC].SequenceEqual(new long[] { 0, EngineCards.FromId(candidates[5]).AssetId }),
+            "native save projection exposes only the current three-card draft round");
         RunState saved = resumed.Clone();
         Check(saved.Offer.DraftRound == 2 && saved.Offer.Options.SelectMany(o => o.Cards).SequenceEqual(candidates),
             "a saved/resumed draft preserves all nine candidates and its current round");
