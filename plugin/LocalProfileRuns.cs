@@ -241,6 +241,18 @@ public sealed partial class LocalProfile
         MarkDebugRun(engine, state);
     });
 
+    internal RunState ToggleRunRewardSelection(RunEngine engine, int index) => ChangeRun(engine, state =>
+    {
+        engine.ToggleOptionSelection(state, index);
+        MarkDebugRun(engine, state);
+    });
+
+    internal RunState ConfirmRunRewardSelection(RunEngine engine) => ChangeRun(engine, state =>
+    {
+        engine.ConfirmOptionSelection(state);
+        MarkDebugRun(engine, state);
+    });
+
     // A resumed run can be using a different admission check than the one it started with.
     private static void MarkDebugRun(RunEngine engine, RunState state, bool debugFight = false)
     {
