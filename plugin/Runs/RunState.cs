@@ -20,7 +20,7 @@ public sealed class RunOffer
 {
     public RunRewardKind Kind;
     public List<RunOption> Options = new List<RunOption>();
-    // 1 preserves the native single-pick flow. Values 2..3 enable a persisted multi-pick offer.
+    // 1 preserves the native single-pick flow; 3 marks a nine-card offer drafted over three native picks.
     public int MaxSelections = 1;
     // 0..2: the current three-card arena-style draft round in a nine-card loot offer.
     public int DraftRound;
