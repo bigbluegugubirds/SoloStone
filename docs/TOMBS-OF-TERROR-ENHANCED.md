@@ -56,3 +56,11 @@ The campaign is a reimagined community implementation. Boss scripts, encounter d
 ## First milestone
 
 A minimal, bootable Tombs of Terror campaign entry with one chapter, one boss encounter, persisted run state, and a native reward screen. The nine-card multi-pick should be implemented as a distinct tested vertical slice before expanding the full boss roster.
+
+## Implementation progress
+
+The first engine slice now supports a run-definition flag, `multiPickLoot`, that generates nine individual card candidates from three drafted buckets. A multi-pick offer stores a maximum of three selections and the selected option indices in `RunState`; selection can be toggled, confirmed with zero to three picks, cloned, and round-tripped through the local profile record. The legacy three-option single-pick path remains the default.
+
+The run-engine test suite has coverage for nine-candidate generation, selection limits, deselection, partial/zero-pick confirmation, selected-bucket weighting, and cloned run state. These tests have been committed but have **not yet been executed** in this environment.
+
+**Not yet implemented:** the native nine-card selection surface and its input/save bridge. The existing Hearthstone Dungeon Crawl display only projects three legacy reward slots, so a multi-pick definition must not be exposed to players until a native-client overlay or equivalent nine-card UI is in place. No Tombs of Terror campaign definition has been added yet.
