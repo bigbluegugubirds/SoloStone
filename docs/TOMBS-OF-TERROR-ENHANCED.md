@@ -64,3 +64,24 @@ The first engine slice now supports a run-definition flag, `multiPickLoot`, that
 The run-engine test suite has coverage for nine-candidate generation, selection limits, deselection, partial/zero-pick confirmation, selected-bucket weighting, and cloned run state. These tests have been committed but have **not yet been executed** in this environment.
 
 **Not yet implemented:** the native nine-card selection surface and its input/save bridge. The existing Hearthstone Dungeon Crawl display only projects three legacy reward slots, so a multi-pick definition must not be exposed to players until a native-client overlay or equivalent nine-card UI is in place. No Tombs of Terror campaign definition has been added yet.
+
+
+## Native nine-card UI investigation
+
+The native-client boundary has been traced far enough to rule out a safe slot-count-only patch:
+
+- `RunSaveData.Project` owns the legacy `LootOptionA/B/C` subkeys (23/24/25) and currently projects at most three options. `Interpret` only understands the client's one-based `ChosenLoot` write as one zero-based index.
+- `NativeRunModes.Install` patches `AdventureDungeonCrawlDisplay.OnRewardOptionSelected`; its current postfix only refreshes the native deck-tray count after the client's choice. This callback is not a multi-select event source.
+- The repository already has proven native UI construction patterns: `NativeOptionsPanels` clones a client-owned prefab, reuses its native controls, and binds PegUI release events; `NativeWelcomeUI` hosts a native `RewardScroll` widget; `NativeUiTree` walks native PegUI controls and respects the game's hit-testing/input ownership.
+- Those patterns prove that native controls can be added without replacing the game's visual system. They do **not** identify a supported card-actor prefab or the Adventure Dungeon Crawl display's reward-card layout API. A nine-card surface must use the player's own client card actors/art at runtime, not a hand-built web or bitmap renderer.
+
+### Implementation gate
+
+Do not enable `multiPickLoot` in a shipped run definition until all of the following exist:
+
+1. A client-version-pinned adapter for creating and disposing native card actors, with a fail-closed check that all nine candidates are rendered and interactable.
+2. A dedicated native input route for toggling candidates and confirming 0–3 picks; the legacy `ChosenLoot` single-index callback must not be allowed to consume a multi-pick offer.
+3. A visible selected-count/confirm control, keyboard/controller navigation, focus and Escape behavior, and restoration of selection after reopening the screen.
+4. Integration tests for the pure selection state plus a Windows client smoke test against the user's own local reference assemblies. CI without those private client references cannot validate the Unity/Hearthstone bindings.
+
+The current cloud-side repository inspection does not contain the user's private `references/game` and `references/bepinex` assemblies. Consequently, the exact card actor type, prefab key, and display member signatures cannot be verified here. Guessing those bindings would create a patch that may compile only against an imagined client API. The next implementation step must obtain a verified member/prefab inventory from the pinned local client (or a diagnostic report produced by it), then add the adapter and native overlay against those exact bindings.
