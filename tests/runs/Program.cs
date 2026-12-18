@@ -1091,8 +1091,8 @@ internal static class Program
     private static void ParserRejects()
     {
         string fixture = Read("fixtures", "complete-run.json");
-        string draftFixture = fixture.Replace("\\"schema\\": \\"solostone.run/1\\",",
-            "\\"schema\\": \\"solostone.run/1\\", \\"multiPickLoot\\": true,");
+        string draftFixture = fixture.Replace("\"schema\": \"solostone.run/1\",",
+            "\"schema\": \"solostone.run/1\", \"multiPickLoot\": true,");
         Check(RunDefinition.Parse(draftFixture).MultiPickLoot && !RunDefinition.Parse(fixture).MultiPickLoot,
             "multiPickLoot is an optional run-definition setting and defaults off");
         void Rejects(string from, string to, string why)
