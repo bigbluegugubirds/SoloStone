@@ -41,21 +41,21 @@ The campaign is a reimagined community implementation. Boss scripts, encounter d
 
 - **T0 — compatibility and architecture:** verify the target Hearthstone client version, identify the campaign's client scenario/wing identifiers from public references and the user's own client at build/test time, and map the existing run menu, save, reward, and encounter seams.
 - **T1 — campaign skeleton:** add a versioned run definition, admission checks, campaign toggle, save/resume tests, and one playable chapter/encounter.
-- **T2 — native nine-card draft:** add a multi-pick offer model and save operation, then wire a native-client presentation/input path. Test 0, 1, 2, and 3 selections, reload during a pending offer, and invalid/duplicate selections.
+- **T2 — arena-style reward draft:** generate nine candidates, project three at a time through the native A/B/C slots, persist the current draft round, and test each choice plus reload/resume.
 - **T3 — deck services and events:** add removal, transformation, upgrade, shop/rest/event nodes and tests for costs, save integrity, and deterministic routing.
 - **T4 — boss roster and AI:** implement bosses in small batches, with encounter scripts and tactical regression suites.
 - **T5 — Windows packaging and playtest:** build using the repository's documented .NET SDK/toolchain, run public tests, then test against the user's own Hearthstone client copy on Windows 11.
 
 ## Initial engineering constraints
 
-- The existing run engine stores one pending offer and resolves it through a single `Choose(index)` operation. The current native run screen hooks `AdventureDungeonCrawlDisplay.OnRewardOptionSelected`; the nine-card/three-pick feature therefore needs a separate, explicit selection state rather than overloading the old one-choice contract.
+- The existing run engine stores one pending offer and resolves it through `Choose(index)`. The arena-style draft keeps that native contract: each choice is a local slot index (0–2), while the engine maps it to one of nine persisted candidates and advances `DraftRound`.
 - The existing `RunAdmission` model is useful for preventing unsupported cards from being offered. New campaign content must pass admission before the mode is exposed in release builds.
 - Existing `RunBossPilot` delegates to the shared planner. Difficulty should come from better encounter-aware decisions and robust rules, not hidden-information cheating or arbitrary stat inflation.
 - Build and test instructions are in `AGENTS.md`, `docs/BUILDING.md`, and `docs/TESTING.md`. Do not build or distribute an installer containing Hearthstone client files; the user supplies their own legally obtained client.
 
 ## First milestone
 
-A minimal, bootable Tombs of Terror campaign entry with one chapter, one boss encounter, persisted run state, and a native reward screen. The nine-card multi-pick should be implemented as a distinct tested vertical slice before expanding the full boss roster.
+A minimal, bootable Tombs of Terror campaign entry with one chapter, one boss encounter, persisted run state, and the arena-style three-round reward draft as a tested vertical slice before expanding the full boss roster.
 
 ## Implementation progress
 
@@ -77,4 +77,4 @@ The native-client boundary has been traced far enough to rule out a safe slot-co
 
 ### Validation gate
 
-The custom nine-card overlay investigation is no longer a blocker for the reward draft: the design uses the existing three native reward slots and existing click callback in three successive rounds. The remaining gate is a Windows 11 smoke test against the user's local client to verify that the screen refreshes correctly after each pick, the same nine candidates persist across reload, and the third pick advances to the next reward or encounter. The cloud environment still lacks the user's private `references/game` and `references/bepinex` assemblies, so it cannot claim a native-client compile or runtime validation.
+The custom nine-card overlay investigation is no longer a blocker for the reward draft: the design uses the existing three native reward slots and click callback in three successive rounds. The remaining gate is a Windows 11 smoke test against the user's local client to verify that the screen refreshes correctly after each pick, the same nine candidates persist across reload, and the third pick advances to the next reward or encounter. The cloud environment still lacks the user's private `references/game` and `references/bepinex` assemblies, so it cannot claim a native-client compile or runtime validation.
