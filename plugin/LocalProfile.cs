@@ -563,7 +563,6 @@ public sealed class LocalRunOffer
     public string Kind;
     public List<LocalRunOption> Options = new List<LocalRunOption>();
     public int MaxSelections = 1;
-    public List<int> SelectedOptions = new List<int>();
     public int DraftRound;
 }
 
