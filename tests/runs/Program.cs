@@ -43,6 +43,7 @@ internal static class Program
         RewardTable(shipped);
         DungeonRunDraft(shipped.Single(d => d.Id == "loot"));
         FixtureRules();
+        MultiPickRules();
         ClassPoolBundles();
         SaveDataProjection();
         BossWeights();
@@ -557,6 +558,55 @@ internal static class Program
             && display[RunSaveData.HeroHealth].Single() == 200
             && display[RunSaveData.DeckCardList].Count(id => id == Find(potion).AssetId) == 2,
             "both Potions reach the final fight loadout and are projected with 200 Health");
+    }
+
+    private static void MultiPickRules()
+    {
+        RunDefinition definition = RunDefinition.Parse(Read("fixtures", "complete-run.json"));
+        RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled);
+        var engine = new RunEngine(admission);
+        RunState state = engine.Start("MAGE", "HERO_08", 77);
+        List<string> candidates = admission.Pool(definition.Bucket("mage-unique"))
+            .Where(id => !state.Deck.Contains(id)).Take(9).ToList();
+        Check(candidates.Count == 9, "multi-pick fixture has nine distinct candidates");
+
+        var offer = new RunOffer { Kind = RunRewardKind.Loot, MaxSelections = 3 };
+        foreach (string id in candidates)
+            offer.Options.Add(new RunOption { BucketId = "mage-unique", Title = definition.Bucket("mage-unique").Title, Cards = { id } });
+        state.Offer = offer;
+
+        engine.ToggleOptionSelection(state, 0);
+        engine.ToggleOptionSelection(state, 3);
+        engine.ToggleOptionSelection(state, 6);
+        engine.ToggleOptionSelection(state, 3); // Deselect is a toggle, not a fourth operation.
+        engine.ToggleOptionSelection(state, 8);
+        Check(state.Offer.SelectedOptions.SequenceEqual(new[] { 0, 6, 8 }), "multi-pick toggles and keeps selected indices ordered");
+        Throws<InvalidOperationException>(() => engine.ToggleOptionSelection(state, 5), "multi-pick refuses a fourth selected card");
+
+        RunState resumed = state.Clone();
+        Check(resumed.Offer.SelectedOptions.SequenceEqual(new[] { 0, 6, 8 })
+            && !ReferenceEquals(resumed.Offer.SelectedOptions, state.Offer.SelectedOptions),
+            "a cloned/resumed run preserves an independent selection list");
+        engine.ConfirmOptionSelection(resumed);
+        Check(resumed.Offer == null && new[] { candidates[0], candidates[6], candidates[8] }.All(resumed.Deck.Contains)
+            && candidates.Where((id, index) => index != 0 && index != 6 && index != 8).All(id => !resumed.Deck.Contains(id)),
+            "multi-pick confirmation adds exactly the selected cards");
+        Check(resumed.ChosenBuckets.Contains("mage-unique"), "multi-pick confirms the selected bucket for future weighting");
+        Check(state.Offer != null && state.Deck.Count == definition.ClassStart("MAGE").Deck.Count,
+            "confirming a resumed copy does not mutate the original pending offer");
+
+        RunState partial = engine.Start("MAGE", "HERO_08", 78);
+        partial.Offer = offer.Clone();
+        engine.ToggleOptionSelection(partial, 4);
+        engine.ConfirmOptionSelection(partial);
+        Check(partial.Deck.Contains(candidates[4]), "multi-pick allows confirming fewer than the maximum");
+
+        RunState skip = engine.Start("MAGE", "HERO_08", 79);
+        skip.Offer = offer.Clone();
+        int before = skip.Deck.Count;
+        engine.ConfirmOptionSelection(skip);
+        Check(skip.Deck.Count == before && skip.Offer == null, "multi-pick allows confirming zero cards");
+        Throws<InvalidOperationException>(() => engine.ConfirmOptionSelection(skip), "a completed offer cannot be confirmed twice");
     }
 
     // Plays a whole run, always winning and taking the given option; returns the state after each transition.
