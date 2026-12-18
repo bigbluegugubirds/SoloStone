@@ -96,10 +96,12 @@ public static class RunSaveData
             if (run.Offer != null && run.Offer.Kind == RunRewardKind.Loot)
             {
                 int[] slots = { LootOptionA, LootOptionB, LootOptionC };
-                for (int i = 0; i < run.Offer.Options.Count && i < slots.Length; i++)
+                int start = run.Offer.MaxSelections == 3 && run.Offer.Options.Count == 9
+                    ? Math.Max(0, Math.Min(2, run.Offer.DraftRound)) * RunAdmission.OfferSize : 0;
+                for (int i = 0; i < RunAdmission.OfferSize && start + i < run.Offer.Options.Count; i++)
                 {
-                    RunOption option = run.Offer.Options[i];
-                    // [title card, cards...]: the client shows the title card's name over the bundle and adds the rest.
+                    RunOption option = run.Offer.Options[start + i];
+                    // Arena-style draft options are individual cards (no bucket title card); legacy loot remains [title, cards...].
                     values[slots[i]] = new long[] { option.Title == null ? 0 : dbf(option.Title) }.Concat(Ids(option.Cards)).ToArray();
                 }
             }
