@@ -141,6 +141,8 @@ public sealed class RunDefinition
 
     public string Id, Name, Source;
     public int Version;
+    // Draft-style loot offers show nine individual cards and allow up to three picks; legacy modes remain single-pick.
+    public bool MultiPickLoot;
     public RunClientIds Client;
     public int BaseHealth, HealthPerWin;
     // Fight rules (Dungeon Run: the player always goes first, the boss gets no Coin).
@@ -198,6 +200,7 @@ public sealed class RunDefinition
         var definition = new RunDefinition {
             Id = Slug(NpcWorldJson.Text(root, "id"), "id"),
             RequiresFullAdmission = NpcWorldJson.Boolean(root, "requiresFullAdmission", false),
+            MultiPickLoot = NpcWorldJson.Boolean(root, "multiPickLoot", false),
             Version = Positive(NpcWorldJson.Integer(root, "version"), "version"),
             Name = NonEmpty(NpcWorldJson.Text(root, "name"), "name"),
             Source = NonEmpty(NpcWorldJson.Text(root, "source"), "source"),
