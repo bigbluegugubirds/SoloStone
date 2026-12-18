@@ -16,11 +16,11 @@ The campaign is a reimagined community implementation. Boss scripts, encounter d
    - Persist run progress and pending choices through the existing run-save lifecycle.
    - A campaign toggle must pause, not delete, an in-progress run or an already-earned reward.
 
-2. **Nine-card reward draft**
+2. **Arena-style nine-card reward draft**
    - After each eligible victory, generate nine distinct, legal card candidates from a run-aware pool.
-   - Let the player select zero to three cards; confirm the selection before advancing.
+   - Reuse the native three-card reward picker for three consecutive picks: show candidates 1–3, then 4–6, then 7–9; each round requires exactly one pick.
+   - Add each selected card immediately and persist the current draft round, so closing/reopening the game resumes the same three-card offer.
    - Preserve a deterministic seed/replay trail and validate duplicate/copy limits where applicable.
-   - Do not implement this by merely changing the existing three-bundle count: the current client callback and save bridge are single-option selection paths. Add a dedicated multi-pick state and native-client presentation/input bridge, with a safe fallback if the client cannot display it reliably.
 
 3. **Deck maintenance**
    - Add more frequent, explicit opportunities to remove, transform, or upgrade cards.
@@ -59,29 +59,22 @@ A minimal, bootable Tombs of Terror campaign entry with one chapter, one boss en
 
 ## Implementation progress
 
-The first engine slice now supports a run-definition flag, `multiPickLoot`, that generates nine individual card candidates from three drafted buckets. A multi-pick offer stores a maximum of three selections and the selected option indices in `RunState`; selection can be toggled, confirmed with zero to three picks, cloned, and round-tripped through the local profile record. The legacy three-option single-pick path remains the default.
+The reward engine now supports an arena-style flow behind the run-definition flag `multiPickLoot`: it generates nine individual card candidates, then uses the existing native three-slot reward picker for three consecutive picks. The selected card is added immediately; the offer records `DraftRound` (0, 1, or 2) and retains all nine candidates so a save/reload resumes on the same group of three. The legacy three-option single-pick path remains the default.
 
-The run-engine test suite has coverage for nine-candidate generation, selection limits, deselection, partial/zero-pick confirmation, selected-bucket weighting, and cloned run state. These tests have been committed but have **not yet been executed** in this environment.
+The run tests now cover candidate uniqueness, each of the three picks, draft progress across cloned/saved state, invalid indices/rounds, and projection of only the current three candidates into the native A/B/C reward slots. These tests have been committed but have **not yet been executed** in this environment.
 
-**Not yet implemented:** the native nine-card selection surface and its input/save bridge. The existing Hearthstone Dungeon Crawl display only projects three legacy reward slots, so a multi-pick definition must not be exposed to players until a native-client overlay or equivalent nine-card UI is in place. No Tombs of Terror campaign definition has been added yet.
+**Not yet implemented:** Windows client smoke testing of the three-round flow and the Tombs of Terror campaign definition/content. The approach intentionally reuses the native three-card reward surface rather than introducing a custom nine-card overlay.
 
 
 ## Native nine-card UI investigation
 
 The native-client boundary has been traced far enough to rule out a safe slot-count-only patch:
 
-- `RunSaveData.Project` owns the legacy `LootOptionA/B/C` subkeys (23/24/25) and currently projects at most three options. `Interpret` only understands the client's one-based `ChosenLoot` write as one zero-based index.
-- `NativeRunModes.Install` patches `AdventureDungeonCrawlDisplay.OnRewardOptionSelected`; its current postfix only refreshes the native deck-tray count after the client's choice. This callback is not a multi-select event source.
+- `RunSaveData.Project` owns the legacy `LootOptionA/B/C` subkeys (23/24/25). It now projects the current three-candidate slice of a nine-card draft; `Interpret` continues to understand the client's one-based `ChosenLoot` write as a zero-based slot index.
+- `NativeRunModes.Install` already receives the native `AdventureDungeonCrawlDisplay.OnRewardOptionSelected` flow. That native callback can remain unchanged: each chosen slot maps to one local index (0–2), while the run engine translates it into the current global candidate index and advances the draft round.
 - The repository already has proven native UI construction patterns: `NativeOptionsPanels` clones a client-owned prefab, reuses its native controls, and binds PegUI release events; `NativeWelcomeUI` hosts a native `RewardScroll` widget; `NativeUiTree` walks native PegUI controls and respects the game's hit-testing/input ownership.
 - Those patterns prove that native controls can be added without replacing the game's visual system. They do **not** identify a supported card-actor prefab or the Adventure Dungeon Crawl display's reward-card layout API. A nine-card surface must use the player's own client card actors/art at runtime, not a hand-built web or bitmap renderer.
 
-### Implementation gate
+### Validation gate
 
-Do not enable `multiPickLoot` in a shipped run definition until all of the following exist:
-
-1. A client-version-pinned adapter for creating and disposing native card actors, with a fail-closed check that all nine candidates are rendered and interactable.
-2. A dedicated native input route for toggling candidates and confirming 0–3 picks; the legacy `ChosenLoot` single-index callback must not be allowed to consume a multi-pick offer.
-3. A visible selected-count/confirm control, keyboard/controller navigation, focus and Escape behavior, and restoration of selection after reopening the screen.
-4. Integration tests for the pure selection state plus a Windows client smoke test against the user's own local reference assemblies. CI without those private client references cannot validate the Unity/Hearthstone bindings.
-
-The current cloud-side repository inspection does not contain the user's private `references/game` and `references/bepinex` assemblies. Consequently, the exact card actor type, prefab key, and display member signatures cannot be verified here. Guessing those bindings would create a patch that may compile only against an imagined client API. The next implementation step must obtain a verified member/prefab inventory from the pinned local client (or a diagnostic report produced by it), then add the adapter and native overlay against those exact bindings.
+The custom nine-card overlay investigation is no longer a blocker for the reward draft: the design uses the existing three native reward slots and existing click callback in three successive rounds. The remaining gate is a Windows 11 smoke test against the user's local client to verify that the screen refreshes correctly after each pick, the same nine candidates persist across reload, and the third pick advances to the next reward or encounter. The cloud environment still lacks the user's private `references/game` and `references/bepinex` assemblies, so it cannot claim a native-client compile or runtime validation.
