@@ -577,51 +577,35 @@ internal static class Program
         Check(state.Offer.Kind == RunRewardKind.PassiveTreasure, "fixture round 1 starts with its passive reward");
         engine.Choose(state, 0);
         Check(state.Offer.Kind == RunRewardKind.Loot && state.Offer.MaxSelections == 3
-            && state.Offer.Options.Count == 9 && state.Offer.Options.All(o => o.Cards.Count == 1),
-            "multi-pick loot generation offers nine individual cards with a three-card limit");
+            && state.Offer.Options.Count == 9 && state.Offer.Options.All(o => o.Cards.Count == 1 && o.Title == null),
+            "arena-style loot draft generates nine individual card candidates");
         List<string> candidates = state.Offer.Options.Select(o => o.Cards.Single()).ToList();
-        Check(candidates.Distinct().Count() == 9, "multi-pick candidate generation avoids duplicate cards when the pools permit it");
-        RunOffer template = state.Offer.Clone();
+        Check(candidates.Distinct().Count() == 9, "draft candidate generation avoids duplicates when the pools permit it");
         int deckBefore = state.Deck.Count;
-
-        engine.ToggleOptionSelection(state, 0);
-        engine.ToggleOptionSelection(state, 3);
-        engine.ToggleOptionSelection(state, 6);
-        engine.ToggleOptionSelection(state, 3);
-        engine.ToggleOptionSelection(state, 8);
-        Check(state.Offer.SelectedOptions.SequenceEqual(new[] { 0, 6, 8 }), "multi-pick toggles and keeps selected indices ordered");
-        Throws<InvalidOperationException>(() => engine.ToggleOptionSelection(state, 5), "multi-pick refuses a fourth selected card");
-
         RunState resumed = state.Clone();
-        Check(resumed.Offer.SelectedOptions.SequenceEqual(new[] { 0, 6, 8 })
-            && !ReferenceEquals(resumed.Offer.SelectedOptions, state.Offer.SelectedOptions),
-            "a cloned/resumed run preserves an independent selection list");
-        var selectedBuckets = new[] { 0, 6, 8 }.Select(i => template.Options[i].BucketId).Distinct().ToList();
-        engine.ConfirmOptionSelection(resumed);
-        Check(resumed.Offer == null && resumed.Deck.Skip(deckBefore).SequenceEqual(new[] { candidates[0], candidates[6], candidates[8] }),
-            "multi-pick confirmation adds exactly the selected cards");
-        Check(selectedBuckets.All(resumed.ChosenBuckets.Contains), "multi-pick confirms every selected bucket for future weighting");
-        Check(state.Offer != null && state.Deck.Count == deckBefore,
-            "confirming a resumed copy does not mutate the original pending offer");
+        engine.Choose(resumed, 2);
+        Check(resumed.Offer.DraftRound == 1 && resumed.Deck.Count == deckBefore + 1
+            && resumed.Deck.Last() == candidates[2], "first native pick adds its card and advances to draft round two");
+        Check(state.Offer.DraftRound == 0 && state.Deck.Count == deckBefore,
+            "drafting a resumed copy does not mutate the original pending offer");
+        engine.Choose(resumed, 1);
+        Check(resumed.Offer.DraftRound == 2 && resumed.Deck.Last() == candidates[4],
+            "second native pick advances to the final draft round");
+        RunState saved = resumed.Clone();
+        Check(saved.Offer.DraftRound == 2 && saved.Offer.Options.SelectMany(o => o.Cards).SequenceEqual(candidates),
+            "a saved/resumed draft preserves all nine candidates and its current round");
+        engine.Choose(saved, 0);
+        Check(saved.Offer == null && saved.Deck.Skip(deckBefore).SequenceEqual(new[] { candidates[2], candidates[4], candidates[6] }),
+            "the third pick completes the draft and adds exactly three cards in pick order");
+        Check(new[] { 2, 4, 6 }.Select(i => state.Offer.Options[i].BucketId).Distinct().All(saved.ChosenBuckets.Contains),
+            "each drafted card records its source bucket for future weighting");
+        Throws<InvalidOperationException>(() => engine.Choose(saved, 0), "a completed draft cannot be chosen twice");
 
-        RunState partial = engine.Start("MAGE", "HERO_08", 78);
-        engine.ResolveFight(partial, RunFightResult.Won);
-        engine.Choose(partial, 0);
-        partial.Offer = template.Clone();
-        engine.ToggleOptionSelection(partial, 4);
-        int partialBefore = partial.Deck.Count;
-        engine.ConfirmOptionSelection(partial);
-        Check(partial.Deck.Count == partialBefore + 1 && partial.Deck.Last() == candidates[4],
-            "multi-pick allows confirming fewer than the maximum");
-
-        RunState skip = engine.Start("MAGE", "HERO_08", 79);
-        engine.ResolveFight(skip, RunFightResult.Won);
-        engine.Choose(skip, 0);
-        skip.Offer = template.Clone();
-        int before = skip.Deck.Count;
-        engine.ConfirmOptionSelection(skip);
-        Check(skip.Deck.Count == before && skip.Offer == null, "multi-pick allows confirming zero cards");
-        Throws<InvalidOperationException>(() => engine.ConfirmOptionSelection(skip), "a completed offer cannot be confirmed twice");
+        RunState badIndex = state.Clone();
+        Throws<ArgumentOutOfRangeException>(() => engine.Choose(badIndex, 3), "draft round rejects an index outside the three native slots");
+        RunState badRound = state.Clone();
+        badRound.Offer.DraftRound = 3;
+        Throws<InvalidOperationException>(() => engine.Choose(badRound, 0), "draft rejects an invalid persisted round");
     }
 
     // Plays a whole run, always winning and taking the given option; returns the state after each transition.
