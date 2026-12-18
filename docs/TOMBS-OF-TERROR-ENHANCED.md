@@ -61,20 +61,20 @@ A minimal, bootable Tombs of Terror campaign entry with one chapter, one boss en
 
 The reward engine now supports an arena-style flow behind the run-definition flag `multiPickLoot`: it generates nine individual card candidates, then uses the existing native three-slot reward picker for three consecutive picks. The selected card is added immediately; the offer records `DraftRound` (0, 1, or 2) and retains all nine candidates so a save/reload resumes on the same group of three. The legacy three-option single-pick path remains the default.
 
-The run tests now cover candidate uniqueness, each of the three picks, draft progress across cloned/saved state, invalid indices/rounds, and projection of only the current three candidates into the native A/B/C reward slots. These tests have been committed but have **not yet been executed** in this environment.
+The run tests now cover candidate uniqueness, each of the three picks, draft progress across cloned state, invalid indices/rounds, and projection of only the current three candidates into the native A/B/C reward slots. The XML profile mapping also copies and restores `DraftRound`, but that full profile round-trip and the tests have **not yet been executed** in this environment.
 
 **Not yet implemented:** Windows client smoke testing of the three-round flow and the Tombs of Terror campaign definition/content. The approach intentionally reuses the native three-card reward surface rather than introducing a custom nine-card overlay.
 
 
-## Native nine-card UI investigation
+## Native reward screen integration
 
-The native-client boundary has been traced far enough to rule out a safe slot-count-only patch:
+The current design does not require a custom nine-card overlay:
 
-- `RunSaveData.Project` owns the legacy `LootOptionA/B/C` subkeys (23/24/25). It now projects the current three-candidate slice of a nine-card draft; `Interpret` continues to understand the client's one-based `ChosenLoot` write as a zero-based slot index.
-- `NativeRunModes.Install` already receives the native `AdventureDungeonCrawlDisplay.OnRewardOptionSelected` flow. That native callback can remain unchanged: each chosen slot maps to one local index (0–2), while the run engine translates it into the current global candidate index and advances the draft round.
-- The repository already has proven native UI construction patterns: `NativeOptionsPanels` clones a client-owned prefab, reuses its native controls, and binds PegUI release events; `NativeWelcomeUI` hosts a native `RewardScroll` widget; `NativeUiTree` walks native PegUI controls and respects the game's hit-testing/input ownership.
-- Those patterns prove that native controls can be added without replacing the game's visual system. They do **not** identify a supported card-actor prefab or the Adventure Dungeon Crawl display's reward-card layout API. A nine-card surface must use the player's own client card actors/art at runtime, not a hand-built web or bitmap renderer.
+- `RunSaveData.Project` projects exactly three candidates at a time into the existing `LootOptionA/B/C` save slots.
+- `AdventureDungeonCrawlDisplay.OnRewardOptionSelected` remains the native click entry point. The existing save write is interpreted as a slot index 0–2; `RunEngine.Choose` maps it to the corresponding candidate in the current `DraftRound`.
+- The chosen card is committed to the deck immediately. The next save projection exposes the next group of three, and `DraftRound` is stored with the offer so the pending draft can resume after a reload.
+- No client art, card assets, or custom renderer are added. The game remains responsible for rendering its own native reward controls.
 
 ### Validation gate
 
-The custom nine-card overlay investigation is no longer a blocker for the reward draft: the design uses the existing three native reward slots and click callback in three successive rounds. The remaining gate is a Windows 11 smoke test against the user's local client to verify that the screen refreshes correctly after each pick, the same nine candidates persist across reload, and the third pick advances to the next reward or encounter. The cloud environment still lacks the user's private `references/game` and `references/bepinex` assemblies, so it cannot claim a native-client compile or runtime validation.
+The source-level bridge is in place, but the client must still be smoke-tested on Windows 11. Specifically verify that the native reward screen refreshes after the first and second picks, the same nine candidates survive a restart mid-draft, and the third pick returns to the normal run screen with the selected cards in the deck. The cloud environment lacks the user's private `references/game` and `references/bepinex` assemblies, so no client build or runtime validation is claimed.
