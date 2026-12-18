@@ -141,7 +141,7 @@ public sealed class RunDefinition
 
     public string Id, Name, Source;
     public int Version;
-    // Draft-style loot offers show nine individual cards and allow up to three picks; legacy modes remain single-pick.
+    // Arena-style loot offers show three cards in each of three consecutive picks; legacy modes remain single-pick.
     public bool MultiPickLoot;
     public RunClientIds Client;
     public int BaseHealth, HealthPerWin;
