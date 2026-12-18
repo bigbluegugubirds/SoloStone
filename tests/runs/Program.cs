@@ -570,10 +570,14 @@ internal static class Program
             .Where(id => !state.Deck.Contains(id)).Take(9).ToList();
         Check(candidates.Count == 9, "multi-pick fixture has nine distinct candidates");
 
-        var offer = new RunOffer { Kind = RunRewardKind.Loot, MaxSelections = 3 };
-        foreach (string id in candidates)
-            offer.Options.Add(new RunOption { BucketId = "mage-unique", Title = definition.Bucket("mage-unique").Title, Cards = { id } });
-        state.Offer = offer;
+        RunOffer NewOffer()
+        {
+            var value = new RunOffer { Kind = RunRewardKind.Loot, MaxSelections = 3 };
+            foreach (string id in candidates)
+                value.Options.Add(new RunOption { BucketId = "mage-unique", Title = definition.Bucket("mage-unique").Title, Cards = { id } });
+            return value;
+        }
+        state.Offer = NewOffer();
 
         engine.ToggleOptionSelection(state, 0);
         engine.ToggleOptionSelection(state, 3);
@@ -596,13 +600,13 @@ internal static class Program
             "confirming a resumed copy does not mutate the original pending offer");
 
         RunState partial = engine.Start("MAGE", "HERO_08", 78);
-        partial.Offer = offer.Clone();
+        partial.Offer = NewOffer();
         engine.ToggleOptionSelection(partial, 4);
         engine.ConfirmOptionSelection(partial);
         Check(partial.Deck.Contains(candidates[4]), "multi-pick allows confirming fewer than the maximum");
 
         RunState skip = engine.Start("MAGE", "HERO_08", 79);
-        skip.Offer = offer.Clone();
+        skip.Offer = NewOffer();
         int before = skip.Deck.Count;
         engine.ConfirmOptionSelection(skip);
         Check(skip.Deck.Count == before && skip.Offer == null, "multi-pick allows confirming zero cards");
