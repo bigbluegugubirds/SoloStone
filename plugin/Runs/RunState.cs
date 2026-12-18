@@ -23,10 +23,12 @@ public sealed class RunOffer
     // 1 preserves the native single-pick flow. Values 2..3 enable a persisted multi-pick offer.
     public int MaxSelections = 1;
     public List<int> SelectedOptions = new List<int>();
+    // 0..2: the current three-card arena-style draft round in a nine-card loot offer.
+    public int DraftRound;
 
     public RunOffer Clone() => new RunOffer {
         Kind = Kind, Options = Options.Select(o => o.Clone()).ToList(), MaxSelections = MaxSelections,
-        SelectedOptions = SelectedOptions.ToList(),
+        SelectedOptions = SelectedOptions.ToList(), DraftRound = DraftRound,
     };
 }
 
