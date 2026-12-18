@@ -564,6 +564,12 @@ internal static class Program
     {
         RunDefinition definition = RunDefinition.Parse(Read("fixtures", "complete-run.json"));
         definition.MultiPickLoot = true;
+        List<string> mageCards = definition.ClassStart("MAGE").Deck.ToList();
+        definition.Buckets = definition.Buckets.Select(bucket => bucket.Class != "MAGE" ? bucket : new RunBucket {
+            Id = bucket.Id, Class = bucket.Class, Title = bucket.Title, Source = bucket.Source,
+            GuaranteedCard = bucket.GuaranteedCard, ChosenWeight = bucket.ChosenWeight, ClassPool = bucket.ClassPool,
+            Excluded = bucket.Excluded, Cards = bucket.Cards.Concat(mageCards).Distinct().ToList(),
+        }).ToList();
         RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled);
         var engine = new RunEngine(admission);
         RunState state = engine.Start("MAGE", "HERO_08", 77);
