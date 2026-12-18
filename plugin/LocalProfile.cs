@@ -562,6 +562,8 @@ public sealed class LocalRunOffer
 {
     public string Kind;
     public List<LocalRunOption> Options = new List<LocalRunOption>();
+    public int MaxSelections = 1;
+    public List<int> SelectedOptions = new List<int>();
 }
 
 public sealed class LocalRunOption
@@ -3066,7 +3068,8 @@ public sealed partial class LocalProfile : IDisposable
         Deck = run.Deck?.ToList(), Passives = run.Passives?.ToList(), BossesFought = run.BossesFought?.ToList(), Defeated = run.Defeated?.ToList(),
         ChosenBuckets = run.ChosenBuckets?.ToArray(),
         BossesDefeated = run.BossesDefeated, NextBoss = run.NextBoss, LostTo = run.LostTo, PendingRewards = run.PendingRewards?.ToList(),
-        Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind,
+        Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind, MaxSelections = run.Offer.MaxSelections,
+            SelectedOptions = run.Offer.SelectedOptions?.ToList(),
             Options = run.Offer.Options?.Select(o => o == null ? null
                 : new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards?.ToList() }).ToList() },
         RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun
