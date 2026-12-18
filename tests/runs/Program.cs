@@ -563,26 +563,25 @@ internal static class Program
     private static void MultiPickRules()
     {
         RunDefinition definition = RunDefinition.Parse(Read("fixtures", "complete-run.json"));
+        definition.MultiPickLoot = true;
         RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled);
         var engine = new RunEngine(admission);
         RunState state = engine.Start("MAGE", "HERO_08", 77);
-        List<string> candidates = admission.Pool(definition.Bucket("mage-unique"))
-            .Where(id => !state.Deck.Contains(id)).Take(9).ToList();
-        Check(candidates.Count == 9, "multi-pick fixture has nine distinct candidates");
-
-        RunOffer NewOffer()
-        {
-            var value = new RunOffer { Kind = RunRewardKind.Loot, MaxSelections = 3 };
-            foreach (string id in candidates)
-                value.Options.Add(new RunOption { BucketId = "mage-unique", Title = definition.Bucket("mage-unique").Title, Cards = { id } });
-            return value;
-        }
-        state.Offer = NewOffer();
+        engine.ResolveFight(state, RunFightResult.Won);
+        Check(state.Offer.Kind == RunRewardKind.PassiveTreasure, "fixture round 1 starts with its passive reward");
+        engine.Choose(state, 0);
+        Check(state.Offer.Kind == RunRewardKind.Loot && state.Offer.MaxSelections == 3
+            && state.Offer.Options.Count == 9 && state.Offer.Options.All(o => o.Cards.Count == 1),
+            "multi-pick loot generation offers nine individual cards with a three-card limit");
+        List<string> candidates = state.Offer.Options.Select(o => o.Cards.Single()).ToList();
+        Check(candidates.Distinct().Count() == 9, "multi-pick candidate generation avoids duplicate cards when the pools permit it");
+        RunOffer template = state.Offer.Clone();
+        int deckBefore = state.Deck.Count;
 
         engine.ToggleOptionSelection(state, 0);
         engine.ToggleOptionSelection(state, 3);
         engine.ToggleOptionSelection(state, 6);
-        engine.ToggleOptionSelection(state, 3); // Deselect is a toggle, not a fourth operation.
+        engine.ToggleOptionSelection(state, 3);
         engine.ToggleOptionSelection(state, 8);
         Check(state.Offer.SelectedOptions.SequenceEqual(new[] { 0, 6, 8 }), "multi-pick toggles and keeps selected indices ordered");
         Throws<InvalidOperationException>(() => engine.ToggleOptionSelection(state, 5), "multi-pick refuses a fourth selected card");
@@ -591,22 +590,28 @@ internal static class Program
         Check(resumed.Offer.SelectedOptions.SequenceEqual(new[] { 0, 6, 8 })
             && !ReferenceEquals(resumed.Offer.SelectedOptions, state.Offer.SelectedOptions),
             "a cloned/resumed run preserves an independent selection list");
+        var selectedBuckets = new[] { 0, 6, 8 }.Select(i => template.Options[i].BucketId).Distinct().ToList();
         engine.ConfirmOptionSelection(resumed);
-        Check(resumed.Offer == null && new[] { candidates[0], candidates[6], candidates[8] }.All(resumed.Deck.Contains)
-            && candidates.Where((id, index) => index != 0 && index != 6 && index != 8).All(id => !resumed.Deck.Contains(id)),
+        Check(resumed.Offer == null && resumed.Deck.Skip(deckBefore).SequenceEqual(new[] { candidates[0], candidates[6], candidates[8] }),
             "multi-pick confirmation adds exactly the selected cards");
-        Check(resumed.ChosenBuckets.Contains("mage-unique"), "multi-pick confirms the selected bucket for future weighting");
-        Check(state.Offer != null && state.Deck.Count == definition.ClassStart("MAGE").Deck.Count,
+        Check(selectedBuckets.All(resumed.ChosenBuckets.Contains), "multi-pick confirms every selected bucket for future weighting");
+        Check(state.Offer != null && state.Deck.Count == deckBefore,
             "confirming a resumed copy does not mutate the original pending offer");
 
         RunState partial = engine.Start("MAGE", "HERO_08", 78);
-        partial.Offer = NewOffer();
+        engine.ResolveFight(partial, RunFightResult.Won);
+        engine.Choose(partial, 0);
+        partial.Offer = template.Clone();
         engine.ToggleOptionSelection(partial, 4);
+        int partialBefore = partial.Deck.Count;
         engine.ConfirmOptionSelection(partial);
-        Check(partial.Deck.Contains(candidates[4]), "multi-pick allows confirming fewer than the maximum");
+        Check(partial.Deck.Count == partialBefore + 1 && partial.Deck.Last() == candidates[4],
+            "multi-pick allows confirming fewer than the maximum");
 
         RunState skip = engine.Start("MAGE", "HERO_08", 79);
-        skip.Offer = NewOffer();
+        engine.ResolveFight(skip, RunFightResult.Won);
+        engine.Choose(skip, 0);
+        skip.Offer = template.Clone();
         int before = skip.Deck.Count;
         engine.ConfirmOptionSelection(skip);
         Check(skip.Deck.Count == before && skip.Offer == null, "multi-pick allows confirming zero cards");
