@@ -564,6 +564,7 @@ public sealed class LocalRunOffer
     public List<LocalRunOption> Options = new List<LocalRunOption>();
     public int MaxSelections = 1;
     public List<int> SelectedOptions = new List<int>();
+    public int DraftRound;
 }
 
 public sealed class LocalRunOption
