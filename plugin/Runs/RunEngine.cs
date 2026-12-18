@@ -150,7 +150,20 @@ public sealed class RunEngine
     {
         RequireBetweenFights(state);
         RunOffer offer = state.Offer ?? throw new InvalidOperationException("No reward is offered.");
-        if (offer.MaxSelections > 1) throw new InvalidOperationException("This reward requires multi-pick confirmation.");
+        if (offer.MaxSelections == 3 && offer.Options.Count == 9)
+        {
+            // Reuse the native client's three-slot reward picker for three consecutive arena-style picks.
+            if (offer.DraftRound < 0 || offer.DraftRound >= 3) throw new InvalidOperationException("The draft round is invalid.");
+            if (index < 0 || index >= RunAdmission.OfferSize) throw new ArgumentOutOfRangeException(nameof(index));
+            int candidate = offer.DraftRound * RunAdmission.OfferSize + index;
+            ApplyOption(state, offer, offer.Options[candidate]);
+            offer.DraftRound++;
+            if (offer.DraftRound < 3) return;
+            state.Offer = null;
+            Advance(state);
+            return;
+        }
+        if (offer.MaxSelections > 1) throw new InvalidOperationException("This reward requires a draft offer.");
         if (index < 0 || index >= offer.Options.Count) throw new ArgumentOutOfRangeException(nameof(index));
         ApplyOption(state, offer, offer.Options[index]);
         state.Offer = null;
@@ -296,7 +309,7 @@ public sealed class RunEngine
                             picked.Add(bundlePool[cards.Next(bundlePool.Count)]);
                     }
                     foreach (string id in picked)
-                        offer.Options.Add(new RunOption { BucketId = bucket.Id, Title = bucket.Title, Cards = { id } });
+                        offer.Options.Add(new RunOption { BucketId = bucket.Id, Cards = { id } });
                 }
                 return offer;
             }
