@@ -170,41 +170,6 @@ public sealed class RunEngine
         Advance(state);
     }
 
-    // Toggle a 0-based option in a multi-pick loot offer. The selected indices are part of RunState and survive cloning/saves.
-    public void ToggleOptionSelection(RunState state, int index)
-    {
-        RequireBetweenFights(state);
-        RunOffer offer = state.Offer ?? throw new InvalidOperationException("No reward is offered.");
-        if (offer.Kind != RunRewardKind.Loot || offer.MaxSelections < 2 || offer.MaxSelections > 3)
-            throw new InvalidOperationException("The current reward is not a supported multi-pick loot offer.");
-        if (index < 0 || index >= offer.Options.Count) throw new ArgumentOutOfRangeException(nameof(index));
-        if (offer.SelectedOptions.Contains(index))
-        {
-            offer.SelectedOptions.Remove(index);
-            return;
-        }
-        if (offer.SelectedOptions.Count >= offer.MaxSelections)
-            throw new InvalidOperationException("The offer allows at most " + offer.MaxSelections + " selections.");
-        offer.SelectedOptions.Add(index);
-        offer.SelectedOptions.Sort();
-    }
-
-    // Confirm the current selection. Selecting fewer than the maximum, including zero, is valid.
-    public void ConfirmOptionSelection(RunState state)
-    {
-        RequireBetweenFights(state);
-        RunOffer offer = state.Offer ?? throw new InvalidOperationException("No reward is offered.");
-        if (offer.Kind != RunRewardKind.Loot || offer.MaxSelections < 2 || offer.MaxSelections > 3)
-            throw new InvalidOperationException("The current reward is not a supported multi-pick loot offer.");
-        if (offer.SelectedOptions.Count > offer.MaxSelections
-            || offer.SelectedOptions.Distinct().Count() != offer.SelectedOptions.Count
-            || offer.SelectedOptions.Any(i => i < 0 || i >= offer.Options.Count))
-            throw new InvalidOperationException("The saved multi-pick selection is invalid.");
-        foreach (int index in offer.SelectedOptions.ToList()) ApplyOption(state, offer, offer.Options[index]);
-        state.Offer = null;
-        Advance(state);
-    }
-
     private void ApplyOption(RunState state, RunOffer offer, RunOption option)
     {
         if (offer.Kind == RunRewardKind.PassiveTreasure) state.Passives.AddRange(option.Cards);
